@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:profit_from_it_investors/network/whats_new_service.dart';
+import 'package:profit_from_it_investors/network/whats_new_story_service.dart';
 import 'package:profit_from_it_investors/provider/app_update_provider/app_update_provider.dart';
 import 'package:profit_from_it_investors/ui/app_update/app_update_prompt.dart';
 import 'package:profit_from_it_investors/ui/authentication/login_screen/login_screen.dart';
@@ -158,6 +159,9 @@ class _SplashScreenState extends State<SplashScreen>
     // First install: does not show.
     // App version/build changed: fetch backend release and show once.
     // API unavailable: continue normally and retry on a later launch.
+    // Preserve the PRE-update build signature for the video story gate.
+    // Release notes may mark the new build complete before the video opens.
+    await WhatsNewStoryService.prepareForAppLaunch();
     final whatsNewDecision = await WhatsNewService.checkAfterAppUpdate();
 
     if (!mounted) return;

@@ -2,19 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:profit_from_it_investors/model/whats_new_response.dart';
+import 'package:profit_from_it_investors/model/whats_new_story_feature.dart';
+import 'package:profit_from_it_investors/network/whats_new_story_service.dart';
+import 'package:profit_from_it_investors/ui/whats_new/whats_new_story_features_screen.dart';
 import 'package:profit_from_it_investors/network/whats_new_service.dart';
 import 'package:profit_from_it_investors/ui/dashboard_screen/dashboard_screen.dart';
 import 'package:profit_from_it_investors/ui/whats_new/whats_new_screen.dart';
 import 'package:profit_from_it_investors/utility/app_activity_route_aware.dart';
 import 'package:profit_from_it_investors/utility/app_color.dart';
 
-/// Shared entry point for the sidebar and the daily video's Know More CTA.
-///
-/// Feature cards come from the EXISTING app-release notes endpoint; the
-/// daily video API controls the announcement and its once-a-day gate only.
-/// Reusing this page avoids showing the video when the sidebar is opened.
+/// Shared entry point for the sidebar and the update video's Know More CTA.
+/// Admin-managed story feature cards take priority over legacy release notes.
+/// Opening this page never replays the video or resets the per-build gate.
 class WhatsNewFeatureHub extends StatefulWidget {
-  const WhatsNewFeatureHub({super.key, this.openedFromStory = false});
+  const WhatsNewFeatureHub({super.key, this.openedFromStory = false, this.storyId});
+
+  final int? storyId;
 
   /// The story replaces the splash route. In that case there is no dashboard
   /// underneath this screen, so Back must create a clean dashboard route.
@@ -30,6 +33,7 @@ class _WhatsNewFeatureHubState extends State<WhatsNewFeatureHub>
   String get activityScreenKey => 'whats_new_features';
 
   WhatsNewRelease? _release;
+  WhatsNewStoryFeatureBundle? _featureBundle;
   String _version = '';
   String _build = '';
   bool _loading = true;
@@ -47,11 +51,25 @@ class _WhatsNewFeatureHubState extends State<WhatsNewFeatureHub>
       _loading = true;
       _loadFailed = false;
       _release = null;
+      _featureBundle = null;
     });
     try {
       final info = await PackageInfo.fromPlatform();
       final version = info.version.trim();
       final build = info.buildNumber.trim();
+      // Story-linked cards take precedence over old hard-coded release notes.
+      // A failure or an old story without cards retains the legacy page.
+      final cards = await WhatsNewStoryService.fetchFeatureCards(storyId: widget.storyId);
+      if (!mounted || _closing) return;
+      if (cards != null && cards.items.isNotEmpty) {
+        setState(() {
+          _featureBundle = cards;
+          _version = version;
+          _build = build;
+          _loading = false;
+        });
+        return;
+      }
       final release = await WhatsNewService.fetchLatestRelease(
         version: version,
         build: build,
@@ -89,6 +107,13 @@ class _WhatsNewFeatureHubState extends State<WhatsNewFeatureHub>
 
   @override
   Widget build(BuildContext context) {
+    final cards = _featureBundle;
+    if (!_loading && cards != null && cards.items.isNotEmpty) {
+      return WhatsNewStoryFeaturesScreen(
+        bundle: cards,
+        openedFromStory: widget.openedFromStory,
+      );
+    }
     final release = _release;
     if (!_loading && release != null && release.items.isNotEmpty) {
       return WhatsNewScreen(

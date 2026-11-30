@@ -21,8 +21,18 @@ class _WhatsNewStoryGateState extends State<WhatsNewStoryGate> {
   }
 
   Future<void> _continue() async {
-    final story = await WhatsNewStoryService.fetchForToday();
+    final story = await WhatsNewStoryService.fetchForUpdatedApp();
     if (!mounted) return;
+    if (story != null) {
+      // Record the one-time display before the story route is constructed.
+      try {
+        await WhatsNewStoryService.markShownForCurrentBuild();
+      } catch (error) {
+        // Local-storage issues should not block a successful login.
+        debugPrint('[WHATS NEW STORY] Could not save build marker: $error');
+      }
+      if (!mounted) return;
+    }
 
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(

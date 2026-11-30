@@ -15,7 +15,7 @@ import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
-/// Full-screen, once-a-day investor story, controlled by the Laravel admin.
+/// Full-screen investor update story, shown once after each app update.
 /// Uses video_player for uploaded MP4/MOV and the Vimeo Player JS API for Vimeo.
 class WhatsNewStoryScreen extends StatefulWidget {
   const WhatsNewStoryScreen({super.key, required this.story});
@@ -517,7 +517,8 @@ class _WhatsNewStoryScreenState extends State<WhatsNewStoryScreen>
     }
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(
-        builder: (_) => const WhatsNewFeatureHub(openedFromStory: true),
+        builder: (_) =>
+            WhatsNewFeatureHub(openedFromStory: true, storyId: widget.story.id),
       ),
       (route) => false,
     );
@@ -577,7 +578,8 @@ class _WhatsNewStoryScreenState extends State<WhatsNewStoryScreen>
     if (size.width <= 0 || size.height <= 0) return const SizedBox.shrink();
     return SizedBox.expand(
       child: FittedBox(
-        fit: BoxFit.cover,
+        // Keep the entire video visible; cover used to crop/zoom content.
+        fit: BoxFit.contain,
         child: SizedBox(
           width: size.width,
           height: size.height,
@@ -712,13 +714,13 @@ class _WhatsNewStoryScreenState extends State<WhatsNewStoryScreen>
 
   Widget _bottomArea() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(23, 12, 20, 26),
+      padding: const EdgeInsets.fromLTRB(20, 8, 18, 15),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
             decoration: BoxDecoration(
               color: _blue.withValues(alpha: .2),
               border: Border.all(color: _blue.withValues(alpha: .6)),
@@ -728,55 +730,55 @@ class _WhatsNewStoryScreenState extends State<WhatsNewStoryScreen>
               'LATEST UPDATE',
               style: GoogleFonts.poppins(
                 color: const Color(0xFFBFDFFF),
-                fontSize: 10,
-                letterSpacing: 1.3,
+                fontSize: 9,
+                letterSpacing: 1.0,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Padding(
-            padding: const EdgeInsets.only(right: 76),
+            padding: const EdgeInsets.only(right: 78),
             child: Text(
               widget.story.title,
-              maxLines: 3,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.poppins(
                 color: Colors.white,
-                fontSize: 25,
-                height: 1.16,
+                fontSize: 18,
+                height: 1.2,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
           if (widget.story.description != null) ...[
-            const SizedBox(height: 9),
+            const SizedBox(height: 5),
             Padding(
-              padding: const EdgeInsets.only(right: 72),
+              padding: const EdgeInsets.only(right: 74),
               child: Text(
                 widget.story.description!,
-                maxLines: 4,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.poppins(
                   color: Colors.white.withValues(alpha: .86),
-                  fontSize: 12.5,
-                  height: 1.5,
+                  fontSize: 11,
+                  height: 1.4,
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           SizedBox(
-            height: 46,
-            width: 182,
+            height: 39,
+            width: 153,
             child: FilledButton.icon(
               onPressed: _openKnowMore,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 19),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
               label: Text(
                 'Know More',
                 style: GoogleFonts.poppins(
                   fontWeight: FontWeight.w700,
-                  fontSize: 12,
+                  fontSize: 11,
                 ),
               ),
               style: FilledButton.styleFrom(
@@ -784,14 +786,14 @@ class _WhatsNewStoryScreenState extends State<WhatsNewStoryScreen>
                 foregroundColor: _navy,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(11),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
           Container(height: 1, color: Colors.white24),
-          const SizedBox(height: 13),
+          const SizedBox(height: 9),
           Row(
             children: [
               const Icon(
@@ -805,7 +807,7 @@ class _WhatsNewStoryScreenState extends State<WhatsNewStoryScreen>
                   'An update from Profit Finstock',
                   style: GoogleFonts.poppins(
                     color: Colors.white70,
-                    fontSize: 10.5,
+                    fontSize: 9.5,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -953,14 +955,14 @@ class _WhatsNewStoryScreenState extends State<WhatsNewStoryScreen>
               child: _bottomArea(),
             ),
             Positioned(
-              bottom: math.max(0.0, bottomInset) + 142,
+              bottom: math.max(0.0, bottomInset) + 107,
               right: 21,
               child: _likeButton(),
             ),
             if (widget.story.isVimeo && !_mediaLoading && _mediaError == null)
               Positioned(
                 right: 25,
-                bottom: math.max(0.0, bottomInset) + 254,
+                bottom: math.max(0.0, bottomInset) + 222,
                 child: Material(
                   color: Colors.black.withValues(alpha: .45),
                   shape: const CircleBorder(),

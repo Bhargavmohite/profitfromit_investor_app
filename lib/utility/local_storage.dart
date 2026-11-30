@@ -143,6 +143,10 @@ class LocalStorage {
   static const String _whatsNewCompletedAppSignatureKey =
       'whats_new_completed_app_signature';
 
+  // Device-level version/build marker for once-per-update video stories.
+  static const String whatsNewStoryHandledAppSignatureKey =
+      'whats_new_story_last_handled_app_signature';
+
   // Seasonal greeting is a device-level flag, not an authenticated session.
   static const String _diwali2026SeenKey = 'profit_from_it_diwali_2026_seen_v2';
 
@@ -163,12 +167,14 @@ class LocalStorage {
 
     return prefs.getKeys().any(
       (key) =>
-          key != _whatsNewCompletedAppSignatureKey && key != _diwali2026SeenKey,
+          key != _whatsNewCompletedAppSignatureKey &&
+          key != whatsNewStoryHandledAppSignatureKey &&
+          key != _diwali2026SeenKey,
     );
   }
 
-  /// Remove login/session data while preserving per-user, per-day nomination
-  /// and video-story history. Logging out and back in must not repeat them.
+  /// Remove login/session data while preserving nomination history and
+  /// the once-per-app-update story marker across logout/login.
   static Future<void> clearAll() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -186,6 +192,8 @@ class LocalStorage {
     // Device-level release and seasonal greeting state must survive logout.
     final whatsNewSignature =
         prefs.getString(_whatsNewCompletedAppSignatureKey) ?? '';
+    final storyHandledSignature =
+        prefs.getString(whatsNewStoryHandledAppSignatureKey) ?? '';
     final diwaliSeen = prefs.getBool(_diwali2026SeenKey) ?? false;
     // An anonymous installation UUID is needed to detect app updates across
     // logouts. It is not a login token or a hardware/device identifier.
@@ -207,6 +215,13 @@ class LocalStorage {
       await prefs.setString(
         _whatsNewCompletedAppSignatureKey,
         whatsNewSignature,
+      );
+    }
+
+    if (storyHandledSignature.isNotEmpty) {
+      await prefs.setString(
+        whatsNewStoryHandledAppSignatureKey,
+        storyHandledSignature,
       );
     }
 
