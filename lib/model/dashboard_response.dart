@@ -67,6 +67,7 @@ class Data {
 
   List<TopHolding>? topHoldings;
   List<DailyGainHolding>? todayGainHoldings;
+  List<DailyGainHolding>? totalGainHoldings;
   List<FamilyList>? familyList;
 
   // Full portfolio-performance curve returned by Dashboard API.
@@ -102,6 +103,7 @@ class Data {
     this.totalLoser,
     this.topHoldings,
     this.todayGainHoldings,
+    this.totalGainHoldings,
     this.familyList,
     this.portfolioCurve,
   });
@@ -205,6 +207,14 @@ class Data {
             ),
           ),
 
+    totalGainHoldings: json["total_gain_holdings"] == null
+        ? null
+        : List<DailyGainHolding>.from(
+            json["total_gain_holdings"].map(
+              (x) => DailyGainHolding.fromJson(x),
+            ),
+          ),
+
     familyList: json["family_list"] == null
         ? []
         : List<FamilyList>.from(
@@ -257,6 +267,10 @@ class Data {
     "today_gain_holdings": todayGainHoldings == null
         ? null
         : List<dynamic>.from(todayGainHoldings!.map((x) => x.toJson())),
+
+    "total_gain_holdings": totalGainHoldings == null
+        ? null
+        : List<dynamic>.from(totalGainHoldings!.map((x) => x.toJson())),
 
     "family_list": familyList == null
         ? []
@@ -433,6 +447,14 @@ class DailyGainHolding {
   final double quantity;
   final double dayChangePercent;
   final double dayPnl;
+  // All-time values are populated by total_gain_holdings. The daily response
+  // continues to work unchanged because these fields are optional.
+  final double investedAmount;
+  final double currentAmount;
+  final double realisedPnl;
+  final double unrealisedPnl;
+  final double totalPnl;
+  final double? totalChangePercent;
 
   const DailyGainHolding({
     required this.isin,
@@ -442,6 +464,12 @@ class DailyGainHolding {
     required this.quantity,
     required this.dayChangePercent,
     required this.dayPnl,
+    this.investedAmount = 0,
+    this.currentAmount = 0,
+    this.realisedPnl = 0,
+    this.unrealisedPnl = 0,
+    this.totalPnl = 0,
+    this.totalChangePercent,
   });
 
   static double _number(dynamic value) =>
@@ -456,6 +484,14 @@ class DailyGainHolding {
         quantity: _number(json['quantity']),
         dayChangePercent: _number(json['day_change_percent']),
         dayPnl: _number(json['day_pnl']),
+        investedAmount: _number(json['invested_amount']),
+        currentAmount: _number(json['current_amount']),
+        realisedPnl: _number(json['realised_pnl']),
+        unrealisedPnl: _number(json['unrealised_pnl']),
+        totalPnl: _number(json['total_pnl']),
+        totalChangePercent: json['total_change_percent'] == null
+            ? null
+            : _number(json['total_change_percent']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -466,5 +502,11 @@ class DailyGainHolding {
     'quantity': quantity,
     'day_change_percent': dayChangePercent,
     'day_pnl': dayPnl,
+    'invested_amount': investedAmount,
+    'current_amount': currentAmount,
+    'realised_pnl': realisedPnl,
+    'unrealised_pnl': unrealisedPnl,
+    'total_pnl': totalPnl,
+    'total_change_percent': totalChangePercent,
   };
 }

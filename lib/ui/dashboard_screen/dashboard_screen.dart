@@ -7,9 +7,11 @@ import 'package:profit_from_it_investors/network/app_activity_service.dart';
 import 'package:profit_from_it_investors/provider/authentication/user_provider.dart';
 import 'package:profit_from_it_investors/provider/client_switch/client_switch_provider.dart';
 import 'package:profit_from_it_investors/ui/analytics_screen/analytics_screen.dart';
+import 'package:profit_from_it_investors/ui/client_aggregate/client_aggregate_screen.dart';
 import 'package:profit_from_it_investors/ui/authentication/profile_screen/profile_screen.dart';
 import 'package:profit_from_it_investors/ui/holdings_screen/holdings_screen.dart';
 import 'package:profit_from_it_investors/ui/home/home_screen.dart';
+import 'package:profit_from_it_investors/ui/market_data/market_data_screen.dart';
 import 'package:profit_from_it_investors/ui/support_messages/support_messages_screen.dart';
 import 'package:profit_from_it_investors/ui/taxometer_screen/taxometer_screen.dart';
 import 'package:profit_from_it_investors/ui/watchlist_screen/watchlist_screen.dart';
@@ -18,6 +20,12 @@ import 'package:profit_from_it_investors/utility/app_activity_route_aware.dart';
 import 'package:profit_from_it_investors/utility/app_color.dart';
 import 'package:profit_from_it_investors/utility/notification_service.dart';
 import 'package:profit_from_it_investors/utility/style.dart';
+import 'package:profit_from_it_investors/provider/family/family_provider.dart';
+import 'package:profit_from_it_investors/provider/home/home_provider.dart';
+import 'package:profit_from_it_investors/ui/monthly_wealth/monthly_wealth_screen.dart';
+import 'package:profit_from_it_investors/utility/constant.dart';
+import 'package:profit_from_it_investors/utility/local_storage.dart';
+import 'package:profit_from_it_investors/utility/session_manager.dart';
 import 'package:provider/provider.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -48,8 +56,33 @@ class _DashboardScreenState extends State<DashboardScreen>
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   late final List<Widget> _pages;
+  late final List<Widget> _groupPages;
   final PageController _pageController = PageController();
+  ClientSwitchProvider? _scopeProvider;
+  bool _lastAllClientsMode = false;
   int _index = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = context.read<ClientSwitchProvider>();
+    if (!identical(scope, _scopeProvider)) {
+      _scopeProvider?.removeListener(_onScopeModeChanged);
+      _scopeProvider = scope;
+      _lastAllClientsMode = scope.isAllClientsMode;
+      scope.addListener(_onScopeModeChanged);
+    }
+  }
+
+  // Always return to Home when leaving the aggregate view. Otherwise a
+  // lazily built Taxometer tab might load before the selected client dashboard.
+  void _onScopeModeChanged() {
+    final next = _scopeProvider?.isAllClientsMode ?? false;
+    if (!mounted || next == _lastAllClientsMode) return;
+    _lastAllClientsMode = next;
+    if (_pageController.hasClients) _pageController.jumpToPage(0);
+    setState(() => _index = 0);
+  }
 
   static const List<_NavDestination> _destinations = [
     _NavDestination(
@@ -81,6 +114,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     _pages = [
       HomeScreen(
         onOpenMenu: _openMenu,
+        onOpenMonthlyReviews: _openMonthlyReviews,
         onGoHome: () => _selectTab(0),
         onViewAllHoldings: _openHoldings,
         onOpenAnalytics: () => _selectTab(1),
@@ -94,6 +128,17 @@ class _DashboardScreenState extends State<DashboardScreen>
       AnalyticsScreen(onOpenMenu: _openMenu),
       TaxometerScreen(onOpenMenu: _openMenu),
       WatchlistScreen(onOpenMenu: _openMenu),
+    ];
+
+    _groupPages = [
+      ClientAggregateScreen(
+        tab: 0,
+        onOpenMenu: _openMenu,
+        onOpenHoldings: _openHoldings,
+      ),
+      ClientAggregateScreen(tab: 1, onOpenMenu: _openMenu),
+      ClientAggregateScreen(tab: 2, onOpenMenu: _openMenu),
+      ClientAggregateScreen(tab: 3, onOpenMenu: _openMenu),
     ];
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -148,11 +193,28 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void dispose() {
+    _scopeProvider?.removeListener(_onScopeModeChanged);
     _pageController.dispose();
     super.dispose();
   }
 
+  void _singleClientRequired() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Please select an individual client for this page.'),
+      ),
+    );
+  }
+
   Future<void> _openHoldings() async {
+    if (context.read<ClientSwitchProvider>().isAllClientsMode) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const ClientAggregateListScreen(section: 'holdings'),
+        ),
+      );
+      return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => HoldingsScreen(
@@ -166,18 +228,104 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _openProfile() async {
+    if (context.read<ClientSwitchProvider>().isAllClientsMode) {
+      _singleClientRequired();
+      return;
+    }
     await Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
   }
 
   Future<void> _openSupportMessages({bool nominationRequest = false}) async {
+    if (context.read<ClientSwitchProvider>().isAllClientsMode) {
+      _singleClientRequired();
+      return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) =>
             SupportMessagesScreen(nominationRequest: nominationRequest),
       ),
     );
+  }
+
+  Future<void> _openMarketData() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const MarketDataScreen()));
+  }
+
+  bool _openingMonthlyReviews = false;
+
+  bool _monthlyAccountReady(String id) {
+    final selected = int.tryParse(id);
+    final confirmed = context
+        .read<HomeProvider>()
+        .dashboardData
+        ?.activeClientId;
+    // Monthly Reviews has its own authenticated API. Home may still be loading
+    // or may omit active_client_id; only reject an actual account mismatch.
+    return selected != null &&
+        selected > 0 &&
+        (confirmed == null || confirmed == selected) &&
+        SessionManager.userId == id &&
+        !context.read<ClientSwitchProvider>().isSwitching &&
+        !context.read<FamilyProvider>().isSwitching;
+  }
+
+  Future<void> _openMonthlyReviews() async {
+    if (context.read<ClientSwitchProvider>().isAllClientsMode) {
+      _singleClientRequired();
+      return;
+    }
+    if (!mounted || _openingMonthlyReviews) return;
+    final selectedId = SessionManager.userId;
+    if (!_monthlyAccountReady(selectedId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Please wait for the selected portfolio to finish loading.',
+          ),
+        ),
+      );
+      return;
+    }
+    _openingMonthlyReviews = true;
+    try {
+      final token = await LocalStorage.getAccessToken();
+      if (!mounted) return;
+      if (!_monthlyAccountReady(selectedId)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Selected account changed. Please reopen Monthly Reports.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (token.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please sign in again to view monthly reviews.'),
+          ),
+        );
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MonthlyWealthScreen(
+            key: ValueKey('monthly-wealth-$selectedId'),
+            apiBaseUrl: Constants.apiUrl,
+            bearerToken: token,
+            activeClientId: int.parse(selectedId),
+          ),
+        ),
+      );
+    } finally {
+      _openingMonthlyReviews = false;
+    }
   }
 
   Future<void> _openWhatsNew() async {
@@ -243,14 +391,35 @@ class _DashboardScreenState extends State<DashboardScreen>
                 children: [
                   Positioned.fill(
                     child: PageView(
+                      key: ValueKey(
+                        context.watch<ClientSwitchProvider>().isAllClientsMode
+                            ? 'aggregate-page-view'
+                            : 'individual-page-view',
+                      ),
                       controller: _pageController,
                       onPageChanged: _onPageChanged,
                       physics: const PageScrollPhysics(
                         parent: BouncingScrollPhysics(),
                       ),
-                      children: _pages,
+                      children:
+                          context.watch<ClientSwitchProvider>().isAllClientsMode
+                          ? _groupPages
+                          : _pages,
                     ),
                   ),
+                  if (context
+                      .watch<ClientSwitchProvider>()
+                      .isReturningFromAllClients)
+                    const Positioned.fill(
+                      child: ColoredBox(
+                        color: Color(0xF4F5F7FB),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColor.primary,
+                          ),
+                        ),
+                      ),
+                    ),
                   Align(
                     alignment: Alignment.bottomCenter,
                     child: _buildFloatingBottomNavigation(),
@@ -359,11 +528,17 @@ class _DashboardScreenState extends State<DashboardScreen>
     final selectedName = (selectedClient?.name ?? '').trim();
     final selectedCode = (selectedClient?.ccode ?? '').trim();
 
-    final name = selectedName.isNotEmpty
+    final name = clientSwitchProvider.isAllClientsMode
+        ? clientSwitchProvider.allClientsLabel
+        : selectedName.isNotEmpty
         ? selectedName
         : (user.name.trim().isEmpty ? 'Investor' : user.name.trim());
-    final code = selectedCode.isNotEmpty ? selectedCode : user.code.trim();
-    final email = selectedClient == null ? user.email.trim() : '';
+    final code = clientSwitchProvider.isAllClientsMode
+        ? ''
+        : (selectedCode.isNotEmpty ? selectedCode : user.code.trim());
+    final email = clientSwitchProvider.isAllClientsMode
+        ? ''
+        : (selectedClient == null ? user.email.trim() : '');
 
     return Drawer(
       width: MediaQuery.sizeOf(context).width * .82,
@@ -499,6 +674,19 @@ class _DashboardScreenState extends State<DashboardScreen>
                     label: 'Home',
                     selected: _index == 0,
                     onTap: () => _closeDrawerThen(() => _selectTab(0)),
+                  ),
+                  _drawerItem(
+                    icon: Icons.auto_stories_rounded,
+                    label: 'Monthly Reports',
+                    onTap: () => _closeDrawerThen(_openMonthlyReviews),
+                  ),
+                  _drawerItem(
+                    icon: Icons.candlestick_chart_rounded,
+                    label: 'Market Data',
+                    onTap: () => _closeDrawerThen(
+                      _openMarketData,
+                      screenKey: 'market_data',
+                    ),
                   ),
                   _drawerItem(
                     icon: Icons.account_balance_wallet_rounded,

@@ -15,7 +15,6 @@ import 'package:profit_from_it_investors/ui/todays_gain_loss/todays_gain_loss_sc
 import 'package:profit_from_it_investors/ui/transaction_screen/transaction_screen.dart';
 import 'package:profit_from_it_investors/ui/watchlist_screen/watchlist_screen.dart';
 import 'package:profit_from_it_investors/utility/app_activity_route_aware.dart';
-import 'package:profit_from_it_investors/utility/app_color.dart';
 import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 

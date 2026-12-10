@@ -12,6 +12,7 @@ import 'package:profit_from_it_investors/provider/home/home_provider.dart';
 import 'package:profit_from_it_investors/provider/notification_provider/notification_provider.dart';
 import 'package:profit_from_it_investors/ui/stock_detail_screen/stock_detail_screen.dart';
 import 'package:profit_from_it_investors/ui/todays_gain_loss/todays_gain_loss_screen.dart';
+import 'package:profit_from_it_investors/ui/total_gain_loss/total_gain_loss_screen.dart';
 import 'package:profit_from_it_investors/ui/net_contribution/net_contribution_screen.dart';
 import 'package:profit_from_it_investors/ui/notifications/notifications_screen.dart';
 import 'package:profit_from_it_investors/ui/dividend/dividend_screen.dart';
@@ -27,6 +28,7 @@ enum _NominationDialogAction { later, addNow }
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenMenu;
+  final VoidCallback? onOpenMonthlyReviews;
   final VoidCallback? onGoHome;
   final VoidCallback? onViewAllHoldings;
   final VoidCallback? onOpenAnalytics;
@@ -39,6 +41,7 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     this.onOpenMenu,
+    this.onOpenMonthlyReviews,
     this.onGoHome,
     this.onViewAllHoldings,
     this.onOpenAnalytics,
@@ -62,6 +65,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _nominationChecksStarted = <String>{};
   Timer? _financialNoticeBoundaryTimer;
   String? _dismissedFinancialNoticeWindow;
+  // Show only a compact header until the investor taps to read more.
+  bool _financialNoticeExpanded = false;
 
   String? _financialNoticeWindowKey([DateTime? dateTime]) {
     if (_forceFinancialNotice) {
@@ -115,7 +120,8 @@ class _HomeScreenState extends State<HomeScreen> {
       nextBoundary.difference(now) + const Duration(milliseconds: 250),
       () {
         if (!mounted) return;
-        setState(() {});
+        // Each notice window starts collapsed to preserve dashboard space.
+        setState(() => _financialNoticeExpanded = false);
         _scheduleFinancialNoticeBoundary();
       },
     );
@@ -127,6 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() {
       _dismissedFinancialNoticeWindow = windowKey;
+      _financialNoticeExpanded = false;
     });
   }
 
@@ -135,6 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (windowKey != null) {
       setState(() {
         _dismissedFinancialNoticeWindow = windowKey;
+        _financialNoticeExpanded = false;
       });
     }
 
@@ -387,147 +395,186 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: noticeAccent.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.warning_amber_rounded,
-                    color: noticeAccent,
-                    size: 22,
-                  ),
+          // Entire header is a tap target; only this row uses space by default.
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () {
+                setState(() {
+                  _financialNoticeExpanded = !_financialNoticeExpanded;
+                });
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Financial Data Update',
-                              style: GoogleFonts.poppins(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: noticeText,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFE49A),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              'Notice',
-                              style: GoogleFonts.poppins(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w600,
-                                color: noticeText,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        'Some financial data may show temporary discrepancies '
-                        'during the settlement process. Please check again after one hour.',
-                        style: GoogleFonts.poppins(
-                          fontSize: 10.5,
-                          height: 1.45,
-                          color: noticeText,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1, thickness: 1, color: noticeBorder),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 9, 14, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'If the issue persists after one hour, please raise a support ticket.',
-                  style: GoogleFonts.poppins(
-                    fontSize: 9.5,
-                    height: 1.35,
-                    color: noticeText,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
+                child: Row(
                   children: [
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: _dismissFinancialDataNotice,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: noticeAccent,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          minimumSize: const Size.fromHeight(42),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        child: Text(
-                          'Check again later',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.poppins(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: noticeAccent.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.warning_amber_rounded,
+                        color: noticeAccent,
+                        size: 21,
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: OutlinedButton(
-                        onPressed: _openFinancialDataSupport,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: noticeText,
-                          side: const BorderSide(color: noticeText),
-                          minimumSize: const Size.fromHeight(42),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
+                      child: Text(
+                        'Financial Data Notice',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: noticeText,
                         ),
-                        child: Text(
-                          'Create support ticket',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.poppins(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                          ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFE49A),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        'Notice',
+                        style: GoogleFonts.poppins(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: noticeText,
                         ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    AnimatedRotation(
+                      duration: const Duration(milliseconds: 200),
+                      turns: _financialNoticeExpanded ? 0.5 : 0,
+                      child: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: noticeText,
+                        size: 24,
                       ),
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: _financialNoticeExpanded
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: noticeBorder,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                        child: Text(
+                          'Some financial information may be temporarily incorrect '
+                          'while transactions are being processed. '
+                          'Please check again after 1 hour.',
+                          style: GoogleFonts.poppins(
+                            fontSize: 10.5,
+                            height: 1.5,
+                            color: noticeText,
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'If the issue is still there, please contact our support team.',
+                              style: GoogleFonts.poppins(
+                                fontSize: 9.5,
+                                height: 1.45,
+                                color: noticeText,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed: _dismissFinancialDataNotice,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: noticeAccent,
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      minimumSize: const Size.fromHeight(42),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Check Later',
+                                      textAlign: TextAlign.center,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: _openFinancialDataSupport,
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: noticeText,
+                                      side: const BorderSide(color: noticeText),
+                                      minimumSize: const Size.fromHeight(42),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Contact Support',
+                                      textAlign: TextAlign.center,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : const SizedBox.shrink(),
           ),
         ],
       ),
@@ -562,7 +609,10 @@ class _HomeScreenState extends State<HomeScreen> {
       final dashboardLoaded = await homeProvider.getDashboard(context);
 
       if (mounted && dashboardLoaded) {
+        context.read<ClientSwitchProvider>().confirmPendingSwitch();
         homeProvider.loadPortfolioChartInBackground(context);
+      } else if (mounted && !dashboardLoaded) {
+        context.read<ClientSwitchProvider>().rollbackPendingSwitch();
       }
 
       // Do NOT preload the full Holdings API here. Holdings are loaded by the
@@ -688,8 +738,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           final isPartner = accountCtype == 'partner';
 
                           final isReadonlyAdminClient =
-                              accountCtype == 'client' &&
-                              dashboardData?.isReadonlyAdmin == 1;
+                              (accountCtype == 'client' &&
+                                  dashboardData?.isReadonlyAdmin == 1) ||
+                              accountCtype == 'admin' ||
+                              accountCtype == 'both';
 
                           // Switching permissions are independent from Family
                           // Master permission. If an account is both Family
@@ -2148,6 +2200,10 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
+    // Aggregate view has its own single cached endpoint; never trigger
+    // an individual Dashboard or portfolio-history request here.
+    if (clientSwitchProvider.isAllClientsMode) return;
+
     // If Home disappeared while the selector was closing, never leave a
     // half-finished user-id switch behind.
     if (!context.mounted) {
@@ -3133,13 +3189,25 @@ class _PortfolioCardState extends State<_PortfolioCard> {
                   ),
                   const SizedBox(width: 9),
                   Expanded(
-                    child: gainPanel(
-                      title: "Total Gain/Loss",
-                      amount: totalAmount,
-                      isGain: isTotalGain,
-                      percentage:
-                          "${totalGainLossPercentage >= 0 ? '+' : ''}"
-                          "${totalGainLossPercentage.toStringAsFixed(2)}%",
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const TotalGainLossScreen(),
+                          ),
+                        ),
+                        child: gainPanel(
+                          title: "Total Gain/Loss",
+                          showDetails: true,
+                          amount: totalAmount,
+                          isGain: isTotalGain,
+                          percentage:
+                              "${totalGainLossPercentage >= 0 ? '+' : ''}"
+                              "${totalGainLossPercentage.toStringAsFixed(2)}%",
+                        ),
+                      ),
                     ),
                   ),
                 ],

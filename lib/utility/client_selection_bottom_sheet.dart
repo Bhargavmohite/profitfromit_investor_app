@@ -26,14 +26,18 @@ class _ClientSelectionBottomSheetState
     super.dispose();
   }
 
-  List<ClientList> _filteredClients(List<ClientList> clients) {
+  List<ClientList> _filteredClients(List<ClientList> clients, int? masterId) {
     final query = _query.trim().toLowerCase();
     if (query.isEmpty) return clients;
 
     return clients.where((client) {
       final name = (client.name ?? '').trim().toLowerCase();
       final code = (client.ccode ?? '').trim().toLowerCase();
-      return name.contains(query) || code.contains(query);
+      return name.contains(query) ||
+          code.contains(query) ||
+          (masterId != null &&
+              client.id == masterId &&
+              'my account'.contains(query));
     }).toList();
   }
 
@@ -46,7 +50,8 @@ class _ClientSelectionBottomSheetState
     return Consumer<ClientSwitchProvider>(
       builder: (context, provider, child) {
         final isPartner = provider.isPartner;
-        final clients = _filteredClients(provider.clientList);
+        final accounts = provider.selectableAccounts;
+        final clients = _filteredClients(accounts, provider.masterClientId);
 
         final sheetTitle = isPartner ? 'Switch Member' : 'Switch User';
 
@@ -160,7 +165,54 @@ class _ClientSelectionBottomSheetState
                     ),
                   ),
                   const SizedBox(height: 12),
-                  if (provider.clientList.isEmpty)
+                  if (provider.canShowAnyClientSwitch) ...[
+                    Material(
+                      color: provider.isAllClientsMode
+                          ? AppColor.primary.withValues(alpha: 0.09)
+                          : const Color(0xFFF5F8FC),
+                      borderRadius: BorderRadius.circular(14),
+                      child: ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFFDFEAFB),
+                          child: Icon(
+                            Icons.groups_rounded,
+                            color: AppColor.primary,
+                          ),
+                        ),
+                        title: Text(
+                          provider.allClientsLabel,
+                          style: GoogleFonts.poppins(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                        subtitle: Text(
+                          provider.isPartner
+                              ? 'Combined totals for your assigned clients'
+                              : 'Combined totals for all clients',
+                          style: GoogleFonts.poppins(fontSize: 11),
+                        ),
+                        trailing: Icon(
+                          provider.isAllClientsMode
+                              ? Icons.check_circle_rounded
+                              : Icons.arrow_forward_ios_rounded,
+                          color: AppColor.primary,
+                          size: 19,
+                        ),
+                        enabled: !provider.isSwitching,
+                        onTap: () {
+                          if (provider.isAllClientsMode) {
+                            Navigator.pop(context, false);
+                          } else {
+                            final changed = provider.selectAllClients();
+                            Navigator.pop(context, changed);
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (accounts.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(20),
                       child: Text(
@@ -211,19 +263,23 @@ class _ClientSelectionBottomSheetState
                           final isSelected = provider.isSelected(client);
                           final clientName = (client.name ?? '').trim();
                           final clientCode = (client.ccode ?? '').trim();
-                          final initial = clientName.isNotEmpty
-                              ? clientName[0].toUpperCase()
-                              : '?';
                           final isMaster =
                               client.id != null &&
                               client.id == provider.masterClientId;
+                          final initial = clientName.isNotEmpty
+                              ? clientName[0].toUpperCase()
+                              : '?';
 
                           final subtitleParts = <String>[];
+                          if (isMaster) {
+                            subtitleParts.add(
+                              clientName.isNotEmpty
+                                  ? clientName
+                                  : 'Return to your own dashboard',
+                            );
+                          }
                           if (clientCode.isNotEmpty) {
                             subtitleParts.add('Client Code: $clientCode');
-                          }
-                          if (isMaster) {
-                            subtitleParts.add('My Account');
                           }
 
                           return ListTile(
@@ -231,14 +287,18 @@ class _ClientSelectionBottomSheetState
                             minVerticalPadding: 8,
                             enabled: !provider.isSwitching,
                             onTap: () async {
-                              if (isSelected || provider.isSwitching) {
+                              if (provider.isSwitching) return;
+                              // Recheck the current mode, not a stale row flag.
+                              // In All Clients mode even the retained user-id
+                              // must be selectable to return to its Dashboard.
+                              if (provider.isSelected(client)) {
                                 Navigator.pop(context, false);
                                 return;
                               }
 
-                              final changed = await provider.selectClient(
-                                client,
-                              );
+                              final changed = isMaster
+                                  ? await provider.returnToMaster()
+                                  : await provider.selectClient(client);
 
                               if (changed && context.mounted) {
                                 Navigator.pop(context, true);
@@ -249,16 +309,25 @@ class _ClientSelectionBottomSheetState
                               backgroundColor: AppColor.primary.withValues(
                                 alpha: 0.12,
                               ),
-                              child: Text(
-                                initial,
-                                style: GoogleFonts.poppins(
-                                  color: AppColor.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                              child: isMaster
+                                  ? const Icon(
+                                      Icons.person_rounded,
+                                      color: AppColor.primary,
+                                    )
+                                  : Text(
+                                      initial,
+                                      style: GoogleFonts.poppins(
+                                        color: AppColor.primary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                             ),
                             title: Text(
-                              clientName.isNotEmpty ? clientName : 'Client',
+                              isMaster
+                                  ? 'My Account'
+                                  : (clientName.isNotEmpty
+                                        ? clientName
+                                        : 'Client'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.poppins(

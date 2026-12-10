@@ -9,9 +9,8 @@ import 'package:profit_from_it_investors/provider/home/home_provider.dart';
 import 'package:profit_from_it_investors/ui/stock_detail_screen/stock_detail_screen.dart';
 import 'package:provider/provider.dart';
 
-/// Drill-down for the Home chart's Today's Gain/Loss tile.
-/// Uses the same Dashboard calculation as the tile (PortfolioController logic),
-/// rather than independently recalculating prices on the device.
+/// Today's Gain/Loss: standalone company-wise one-day performance view.
+/// All price and portfolio figures come from the existing Dashboard API.
 class TodaysGainLossScreen extends StatefulWidget {
   const TodaysGainLossScreen({super.key});
 
@@ -298,7 +297,8 @@ class _TodaysGainLossScreenState extends State<TodaysGainLossScreen>
                 ),
               ),
               _cell(
-                row.cmp > 0 ? _rupees(row.cmp) : '—',
+                row.cmp > 0
+                    ? _rupees(row.cmp) : '—',
                 _cmpWidth,
                 right: true,
               ),
@@ -378,12 +378,11 @@ class _TodaysGainLossScreenState extends State<TodaysGainLossScreen>
           final holdings = data?.todayGainHoldings;
           final query = _search.text.trim().toLowerCase();
           final visible = (holdings ?? <DailyGainHolding>[]).where((row) {
-            if (_filter == _MovementFilter.gainers &&
-                row.dayChangePercent <= 0) {
+            final movement = row.dayChangePercent;
+            if (_filter == _MovementFilter.gainers && movement <= 0) {
               return false;
             }
-            if (_filter == _MovementFilter.losers &&
-                row.dayChangePercent >= 0) {
+            if (_filter == _MovementFilter.losers && movement >= 0) {
               return false;
             }
             return query.isEmpty ||
@@ -392,11 +391,16 @@ class _TodaysGainLossScreenState extends State<TodaysGainLossScreen>
                 row.isin.toLowerCase().contains(query);
           }).toList();
 
-          final gainers =
-              holdings?.where((row) => row.dayChangePercent > 0).length ?? 0;
-          final losers =
-              holdings?.where((row) => row.dayChangePercent < 0).length ?? 0;
-          final todayPnl = _parseCurrency(data?.todaysGainLoss);
+          final gainers = holdings?.where((row) =>
+              (row.dayChangePercent) > 0
+          ).length ?? 0;
+          final losers = holdings?.where((row) =>
+              (row.dayChangePercent) < 0
+          ).length ?? 0;
+          final todayPnl = _parseCurrency(
+            data?.todaysGainLoss,
+          );
+          final shownPercent = data?.todaysGainLossPercentage ?? 0.0;
           final positive = todayPnl >= 0;
           final pnlColor = positive
               ? const Color(0xFF77F0C4)
@@ -486,7 +490,7 @@ class _TodaysGainLossScreenState extends State<TodaysGainLossScreen>
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            _percent(data?.todaysGainLossPercentage ?? 0),
+                            _percent(shownPercent),
                             style: _type(
                               12,
                               color: pnlColor,
@@ -597,7 +601,10 @@ class _TodaysGainLossScreenState extends State<TodaysGainLossScreen>
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _filterButton('All Holdings', _MovementFilter.all),
+                       _filterButton(
+                        'All Holdings',
+                        _MovementFilter.all,
+                      ),
                       const SizedBox(width: 7),
                       _filterButton('Gainers', _MovementFilter.gainers),
                       const SizedBox(width: 7),

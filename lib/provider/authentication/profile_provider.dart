@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:profit_from_it_investors/model/logout_response.dart' hide Data;
 import 'package:profit_from_it_investors/model/profile_response.dart';
 import 'package:profit_from_it_investors/network/http_request.dart';
+import 'package:profit_from_it_investors/network/client_aggregate_service.dart';
 import 'package:profit_from_it_investors/provider/authentication/user_provider.dart';
 import 'package:profit_from_it_investors/ui/authentication/login_screen/login_screen.dart';
 import 'package:profit_from_it_investors/utility/common.dart';
@@ -334,6 +335,7 @@ class ProfileProvider extends ChangeNotifier {
       if (loginResponse.status == 200) {
         await SessionManager.resetToLoggedInUser();
         AppActivityService.instance.onLoggedOut();
+        ClientAggregateService.clear();
         LocalStorage.clearAll();
         showSuccess(loginResponse.message.toString());
         nextRoute(
@@ -374,6 +376,7 @@ class ProfileProvider extends ChangeNotifier {
       if (loginResponse.status == 200) {
         await SessionManager.resetToLoggedInUser();
         AppActivityService.instance.onLoggedOut();
+        ClientAggregateService.clear();
         LocalStorage.clearAll();
         showSuccess(loginResponse.message.toString());
         nextRoute(

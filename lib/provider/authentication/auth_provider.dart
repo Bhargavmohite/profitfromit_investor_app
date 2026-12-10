@@ -1,3 +1,4 @@
+import 'package:profit_from_it_investors/network/client_aggregate_service.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -228,6 +229,7 @@ class AuthProvider extends ChangeNotifier {
         await LocalStorage.saveAccessToken(verifiedToken);
 
         SessionManager.changeUser(verifiedUserId);
+        ClientAggregateService.clear();
         AppActivityService.instance.onAuthenticated();
 
         // Link this phone's FCM token to the authenticated investor.

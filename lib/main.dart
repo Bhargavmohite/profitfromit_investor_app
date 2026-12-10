@@ -78,6 +78,15 @@ Future<void> main() async {
   );
 }
 
+// Only this public entry URL is accepted; never trust client IDs or tokens in links.
+bool _isInvestorAppEntry(String? routeName) {
+  if (routeName == null) return false;
+  final uri = Uri.tryParse(routeName);
+  if (uri == null || uri.path != '/investor-app/open') return false;
+  if (!uri.hasScheme && !uri.hasAuthority) return true;
+  return uri.scheme == 'https' && uri.host == Uri.parse(Constants.baseUrl).host;
+}
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -96,7 +105,23 @@ class MyApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         home: SplashScreen(),
+        // Android cold-start links should use exactly one normal startup route.
+        initialRoute:
+            _isInvestorAppEntry(
+              WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+            )
+            ? '/'
+            : null,
         onGenerateRoute: (settings) {
+          // Warm app links use the existing startup/login/update flow. The
+          // Dashboard opens its Home tab after the usual gates complete.
+          if (_isInvestorAppEntry(settings.name)) {
+            return MaterialPageRoute(
+              settings: settings,
+              builder: (_) => const SplashScreen(),
+            );
+          }
+
           if (settings.name == '/support-ticket') {
             final int? ticketId = settings.arguments is int
                 ? settings.arguments as int
