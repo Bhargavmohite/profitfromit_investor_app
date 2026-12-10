@@ -60,28 +60,34 @@ class ProfileProvider extends ChangeNotifier {
 
   // Get Profile Function
   Future<bool> getProfile(BuildContext context) async {
+    final requestedUserId = SessionManager.userId;
     _loginLoading = true;
     notifyListeners();
     try {
       Response? response = await httpGet(CMD.getProfile);
       _loginLoading = false;
       notifyListeners();
-      if (response == null) return false;
+      if (response == null || SessionManager.userId != requestedUserId)
+        return false;
       profileResponse = ProfileResponse.fromJson(jsonDecode(response.body));
 
       if (profileResponse != null &&
           profileResponse!.status == 200 &&
           profileResponse!.data != null) {
-        Provider.of<UserProvider>(
-          navigatorKey.currentContext!,
-          listen: false,
-        ).updateUser(
-          name: profileResponse!.data!.name!,
-          image: "",
-          email: profileResponse!.data!.email!.toString(),
-          code: profileResponse!.data!.code!.toString(),
-          mobile: profileResponse!.data!.mobile!.toString(),
-        );
+        final originalId = await LocalStorage.getId();
+        if (SessionManager.userId != requestedUserId) return false;
+        if (requestedUserId == originalId) {
+          Provider.of<UserProvider>(
+            navigatorKey.currentContext!,
+            listen: false,
+          ).updateUser(
+            name: profileResponse!.data!.name!,
+            image: "",
+            email: profileResponse!.data!.email!.toString(),
+            code: profileResponse!.data!.code!.toString(),
+            mobile: profileResponse!.data!.mobile!.toString(),
+          );
+        }
         notifyListeners();
         // if (profileResponse!.data!.profile != null && profileResponse!.data!.profile != "null") {
         //   await LocalStorage.saveProfileImage(profileResponse!.data!.profile.toString());

@@ -73,6 +73,13 @@ class ClientSwitchProvider extends ChangeNotifier {
   String get allClientsLabel => isPartner ? 'All My Clients' : 'All Clients';
   int? get switchingClientId => _switchingClientId;
 
+  bool get canReturnToMyProfile =>
+      canShowAnyClientSwitch &&
+      !_isSwitching &&
+      (_isAllClientsMode ||
+          (_masterClientId != null &&
+              SessionManager.userId != _masterClientId.toString()));
+
   bool get isPartner => _ctype.trim().toLowerCase() == 'partner';
 
   /// Preserve the OLD readonly-admin rule exactly:

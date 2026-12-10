@@ -761,7 +761,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                           final clientSwitchLabel = showPartnerSwitch
                               ? 'Switch Member'
-                              : 'Switch User';
+                              : 'Switch Client';
 
                           // Time-based greeting using device local time.
                           final currentHour = DateTime.now().hour;
@@ -1135,6 +1135,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           );
                         },
                   ),
+
+                  // if (clientSwitchState.canReturnToMyProfile)
+                  //   Padding(
+                  //     padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+                  //     child: OutlinedButton.icon(
+                  //       onPressed: () => _returnToMyProfile(context),
+                  //       icon: const Icon(Icons.assignment_ind_outlined, size: 18),
+                  //       label: const Text('Back to My Profile'),
+                  //     ),
+                  //   ),
 
                   // Compact transition feedback. We intentionally do NOT show
                   // a full-screen loader; the current dashboard remains visible
@@ -2179,6 +2189,23 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       // Keep the previous Dashboard visible and restore the previous user-id.
       familyProvider.rollbackPendingSwitch();
+    }
+  }
+
+  Future<void> _returnToMyProfile(BuildContext context) async {
+    final scope = context.read<ClientSwitchProvider>();
+    final home = context.read<HomeProvider>();
+    final changed = await scope.returnToMaster();
+    if (!changed) return;
+    if (!context.mounted) { scope.rollbackPendingSwitch(); return; }
+    final loaded = await home.refreshDashboard(context, isRefresh: false);
+    if (loaded) {
+      scope.confirmPendingSwitch();
+      if (context.mounted) {
+        context.read<AppNotificationProvider>().getNotifications(showLoader: false);
+      }
+    } else {
+      scope.rollbackPendingSwitch();
     }
   }
 

@@ -37,7 +37,7 @@ class _ClientSelectionBottomSheetState
           code.contains(query) ||
           (masterId != null &&
               client.id == masterId &&
-              'my account'.contains(query));
+              ('my account back to my profile'.contains(query)));
     }).toList();
   }
 
@@ -53,7 +53,7 @@ class _ClientSelectionBottomSheetState
         final accounts = provider.selectableAccounts;
         final clients = _filteredClients(accounts, provider.masterClientId);
 
-        final sheetTitle = isPartner ? 'Switch Member' : 'Switch User';
+        final sheetTitle = isPartner ? 'Switch Member' : 'Switch Client';
 
         final sheetSubtitle = isPartner
             ? 'Search by client name or client code'
@@ -272,11 +272,9 @@ class _ClientSelectionBottomSheetState
 
                           final subtitleParts = <String>[];
                           if (isMaster) {
-                            subtitleParts.add(
-                              clientName.isNotEmpty
-                                  ? clientName
-                                  : 'Return to your own dashboard',
-                            );
+                            subtitleParts.add(clientName.isNotEmpty
+                                ? clientName
+                                : 'Return to your own dashboard');
                           }
                           if (clientCode.isNotEmpty) {
                             subtitleParts.add('Client Code: $clientCode');
@@ -324,10 +322,8 @@ class _ClientSelectionBottomSheetState
                             ),
                             title: Text(
                               isMaster
-                                  ? 'My Account'
-                                  : (clientName.isNotEmpty
-                                        ? clientName
-                                        : 'Client'),
+                                  ? (isSelected ? 'My Profile' : 'Back to My Profile')
+                                  : (clientName.isNotEmpty ? clientName : 'Client'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.poppins(
